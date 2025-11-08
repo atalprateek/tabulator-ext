@@ -17,6 +17,12 @@ function createTabulator(id,url,columns,pagination,layout="fitColumns",tabulator
         if(pagination.sizes==undefined){
             pagination.sizes=[10, 25, 50];
         }
+        if(pagination.currentPage==undefined){
+            pagination.currentPage=1;
+        }
+        if(pagination.storageKey==undefined){
+            pagination.storageKey='lastPage';
+        }
     }
 
     if(tabulatorOptions.columnDefaults==undefined){
@@ -81,6 +87,21 @@ function createTabulator(id,url,columns,pagination,layout="fitColumns",tabulator
         columns: columns,
         paginationCounter: function(pageSize, currentRow, currentPage, totalRows, totalPages) {
             return totalRows>0?`Showing ${currentRow}-${currentRow+pageSize-1} of ${totalRows}`:'';
+        },
+        ajaxResponse: function (url, params, response) {
+            // Wait a tick for the table to finish rendering
+            if(pagination.currentPage!=1){
+                setTimeout(() => {
+                    const totalRows = response.length;                     // total data count
+                    const pageSize = table.getPageSize();                   // current rows per page
+                    const totalPages = Math.ceil(totalRows / pageSize);     // calculate total pages
+
+                    const validPage = Math.min(pagination.currentPage, totalPages || 1);  // ensure within range
+
+                    table.setPage(validPage);
+                }, 100);
+            }
+            return response;
         }
     }
     
@@ -103,6 +124,11 @@ function createTabulator(id,url,columns,pagination,layout="fitColumns",tabulator
         table.on("pageLoaded", updateSerialNumbers);
         table.on("dataFiltered", updateSerialNumbers);
     }
+
+    // Save current page whenever pagination changes
+    table.on("pageLoaded", function(pageno){
+        localStorage.setItem(pagination.storageKey, pageno);
+    });
 
     return table;
 }
